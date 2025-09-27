@@ -26,6 +26,7 @@ export async function POST(req: NextRequest) {
     const title = body?.title as string | undefined
     const authorEmail = body?.authorEmail as string | undefined
     const rawContent = body?.content
+    const customVersionName = body?.customVersionName as string | undefined
 
     if (!roomId || !authorEmail || rawContent == null) {
       return NextResponse.json({ error: 'Missing roomId, authorEmail or content' }, { status: 400 })
@@ -65,14 +66,22 @@ export async function POST(req: NextRequest) {
 
     const nextVersion = versions && versions.length > 0 ? (versions[0].version as number) + 1 : 1
 
+    // Insert version with custom name support
+    const insertData: any = {
+      room_id: roomId,
+      version: nextVersion,
+      author_email: authorEmail,
+      content_json: content,
+    };
+    
+    // Add custom version name if provided
+    if (customVersionName) {
+      insertData.version_name = customVersionName;
+    }
+
     const { error: insErr } = await supabaseServer
       .from('document_versions')
-      .insert({
-        room_id: roomId,
-        version: nextVersion,
-        author_email: authorEmail,
-        content_json: content,
-      })
+      .insert(insertData)
 
     if (insErr) {
       console.error('Insert version failed', insErr)
@@ -99,7 +108,7 @@ export async function GET(req: NextRequest) {
     if (versionId) {
       const { data, error } = await supabaseServer
         .from('document_versions')
-        .select('id, room_id, version, author_email, content_json, created_at')
+        .select('id, room_id, version, author_email, content_json, created_at, version_name')
         .eq('id', Number(versionId))
         .single()
       if (error) return NextResponse.json({ error: error.message }, { status: 500 })
@@ -112,7 +121,7 @@ export async function GET(req: NextRequest) {
 
     const { data, error } = await supabaseServer
       .from('document_versions')
-      .select('id, version, author_email, created_at')
+      .select('id, version, author_email, created_at, version_name')
       .eq('room_id', roomId)
       .order('created_at', { ascending: false })
 

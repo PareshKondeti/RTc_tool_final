@@ -60,7 +60,8 @@ export function Editor({ roomId, currentUserType, emailToName }: { roomId: strin
 
   return (
     <LexicalComposer initialConfig={initialConfig}>
-      <EditorPersistence roomId={roomId} userEmail={user?.emailAddresses[0]?.emailAddress || 'unknown'} />
+            <EditorPersistence roomId={roomId} userEmail={user?.emailAddresses[0]?.emailAddress || 'unknown'} />
+        <PersistentUndoRedoLoader roomId={roomId} />
       <div className="editor-container size-full">
         <div className="toolbar-wrapper flex min-w-full items-center justify-between px-2 md:px-0">
           <div className="hidden md:block">
@@ -323,7 +324,7 @@ function MobileInlineToolbar({ onHistory }: { onHistory: () => void }) {
     <div className="md:hidden sticky top-10 z-40 h-10 border-b border-dark-400 bg-dark-200">
       <div className="mx-auto max-w-[820px] h-full px-2 overflow-x-auto flex items-center">
         <div className="min-w-max pr-4 flex items-center gap-2 h-full">
-          <PersistentToolbarPlugin showExportActions={false} />
+               <PersistentToolbarPlugin showExportActions={false} />
         </div>
       </div>
 

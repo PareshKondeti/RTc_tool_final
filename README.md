@@ -7,6 +7,8 @@ A modern, real-time collaborative document editor built with Next.js, featuring 
 - **Real-time Collaboration**: Multiple users can edit documents simultaneously
 - **Live Cursor Tracking**: See where other users are editing in real-time
 - **Version History**: Complete document versioning with restore capabilities
+- **Custom Version Names**: Save versions with custom names (e.g., "Final Draft", "Review Copy")
+- **Version Search**: Search through version history by name, author, or version number
 - **Persistent Undo/Redo**: Undo/redo operations persist across sessions and page refreshes
 - **Custom Undo/Redo System**: localStorage-based history with 50+ operation memory
 - **Auto-save**: Automatic document saving every 60 seconds
@@ -86,8 +88,13 @@ CREATE TABLE document_versions (
   version INTEGER NOT NULL,
   author_email TEXT NOT NULL,
   content_json JSONB NOT NULL,
+  version_name TEXT DEFAULT NULL,
   created_at TIMESTAMP DEFAULT NOW()
 );
+
+-- Add indexes for better search performance
+CREATE INDEX idx_document_versions_name ON document_versions(version_name);
+CREATE INDEX idx_document_versions_name_lower ON document_versions(lower(version_name));
 ```
 
 ### Document Operations Table (v2)
@@ -131,9 +138,11 @@ This project implements a **custom persistent undo/redo system** that goes beyon
 - Conflict-free collaborative editing
 
 ### Version History
-- Automatic document versioning
-- Restore to any previous version
-- Version comparison and management
+- **Automatic document versioning** with incremental version numbers
+- **Custom version naming** - Save versions with meaningful names
+- **Version search functionality** - Find versions by name, author, or number
+- **Restore to any previous version** with one-click restoration
+- **Version comparison and management** with change detection
 
 ### Persistent Undo/Redo
 - **Custom localStorage-based system** for local persistence

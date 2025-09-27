@@ -12,12 +12,14 @@ type VersionRow = {
   version: number
   author_email: string
   created_at: string
+  version_name?: string
 }
 
 export default function HistorySidebar({ roomId, onRestore, emailToName }: { roomId: string; onRestore: (content: any) => void; emailToName?: Record<string, string> }) {
   const [versions, setVersions] = useState<VersionRow[]>([])
   const [loading, setLoading] = useState(false)
   const [changedMap, setChangedMap] = useState<Record<number, boolean>>({})
+  const [searchQuery, setSearchQuery] = useState('')
 
   const fetchVersions = async () => {
     setLoading(true)
@@ -124,26 +126,65 @@ export default function HistorySidebar({ roomId, onRestore, emailToName }: { roo
     }
   }
 
+  // Filter versions based on search query
+  const filteredVersions = useMemo(() => {
+    if (!searchQuery.trim()) return versions;
+    
+    const query = searchQuery.toLowerCase();
+    return versions.filter(v => {
+      const versionName = (v.version_name || '').toLowerCase();
+      const authorName = (emailToName?.[v.author_email] || v.author_email || '').toLowerCase();
+      const versionNumber = `v${v.version}`.toLowerCase();
+      
+      return versionName.includes(query) || 
+             authorName.includes(query) || 
+             versionNumber.includes(query);
+    });
+  }, [versions, searchQuery, emailToName]);
+
   // Removed line-diff hints per request
 
   return (
     <aside className="w-full md:w-72 h-[calc(100vh-112px)] md:h-[calc(100vh-64px)] text-sm flex flex-col">
-      <div className="sticky top-0 z-10 bg-dark-200/80 backdrop-blur supports-[backdrop-filter]:bg-dark-200/60 px-3 py-2 flex items-center justify-between">
-        <h3 className="font-medium text-[12px] tracking-wide uppercase text-[#b4c6ee]">Version History</h3>
-        <button className="text-blue-400 hover:text-blue-300 transition-colors text-[12px]" onClick={fetchVersions}>Refresh</button>
+      <div className="sticky top-0 z-10 bg-dark-200/80 backdrop-blur supports-[backdrop-filter]:bg-dark-200/60 px-3 py-2">
+        <div className="flex items-center justify-between mb-2">
+          <h3 className="font-medium text-[12px] tracking-wide uppercase text-[#b4c6ee]">Version History</h3>
+          <button className="text-blue-400 hover:text-blue-300 transition-colors text-[12px]" onClick={fetchVersions}>Refresh</button>
+        </div>
+        <div className="relative">
+          <input
+            type="text"
+            placeholder="Search versions..."
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            className="w-full px-3 py-1.5 text-xs bg-dark-300 border border-dark-400 rounded-md focus:outline-none focus:ring-1 focus:ring-blue-500 text-white placeholder-gray-400"
+          />
+          {searchQuery && (
+            <button
+              onClick={() => setSearchQuery('')}
+              className="absolute right-2 top-1/2 transform -translate-y-1/2 text-gray-400 hover:text-white"
+            >
+              ×
+            </button>
+          )}
+        </div>
       </div>
       <div className="p-2 md:p-3 flex-1 min-h-0 overflow-y-auto history-scroll">
         {loading ? (
           <p className="text-dark-500">Loading...</p>
         ) : versions.length === 0 ? (
           <p className="text-dark-500">No versions yet.</p>
+        ) : filteredVersions.length === 0 ? (
+          <p className="text-dark-500">No versions match your search.</p>
         ) : (
           <ul className="space-y-2 max-h-[70vh] overflow-y-auto pr-1">
-            {versions.filter(v => changedMap[v.id] !== false).map(v => (
+            {filteredVersions.filter(v => changedMap[v.id] !== false).map(v => (
               <li key={v.id} className="rounded-md">
                 <div className="flex items-start justify-between gap-2 p-2">
                   <div className="flex-1">
-                    <div className="font-medium text-[12px] text-[#cfd8ff]">v{v.version}</div>
+                    <div className="font-medium text-[12px] text-[#cfd8ff]">
+                      {v.version_name ? v.version_name : `v${v.version}`}
+                    </div>
                     <div className="text-dark-500 mt-0.5 text-[11px]">
                       {(emailToName?.[v.author_email] || v.author_email || 'Someone')} edited the document at {formatTime(v.created_at)}
                     </div>

@@ -33,7 +33,7 @@ import {
   $isRootOrShadowRoot
 } from 'lexical';
 
-async function saveVersion(editor: any) {
+async function saveVersion(editor: any, customVersionName?: string) {
   try {
     const editorStateJSON = editor.getEditorState().toJSON();
     const content = JSON.stringify(editorStateJSON);
@@ -45,14 +45,19 @@ async function saveVersion(editor: any) {
       },
       body: JSON.stringify({
         roomId: window.location.pathname.split('/').pop(),
-        authorEmail: 'user@example.com', // You can get this from your auth system
+        authorEmail: (window as any).__USER_EMAIL__ || 'unknown@example.com',
         content: content,
         title: 'Manual Save',
+        customVersionName: customVersionName,
       }),
     });
 
     if (response.ok) {
       console.log('✅ Version saved successfully');
+      // Trigger version list refresh
+      window.dispatchEvent(new CustomEvent('versions:updated', { 
+        detail: { roomId: window.location.pathname.split('/').pop() } 
+      }));
     } else {
       console.error('❌ Failed to save version:', response.statusText);
     }
@@ -122,6 +127,8 @@ export default function PersistentToolbarPlugin({ showExportActions = true }: { 
   const [isItalic, setIsItalic] = useState(false);
   const [isUnderline, setIsUnderline] = useState(false);
   const [isStrikethrough, setIsStrikethrough] = useState(false);
+  const [showVersionDialog, setShowVersionDialog] = useState(false);
+  const [versionName, setVersionName] = useState('');
   const activeBlock = useActiveBlock();
 
   // Setup auto-save on mount
@@ -218,6 +225,20 @@ export default function PersistentToolbarPlugin({ showExportActions = true }: { 
     editor.dispatchCommand(FORMAT_ELEMENT_COMMAND, 'justify');
   };
 
+  const handleSaveVersion = () => {
+    if (versionName.trim()) {
+      saveVersion(editor, versionName.trim());
+    } else {
+      saveVersion(editor);
+    }
+    setVersionName('');
+    setShowVersionDialog(false);
+  };
+
+  const handleSaveVersionClick = () => {
+    setShowVersionDialog(true);
+  };
+
   return (
     <div className="toolbar" ref={toolbarRef}>
       <button
@@ -312,10 +333,10 @@ export default function PersistentToolbarPlugin({ showExportActions = true }: { 
             <span className="badge-text">DOC</span>
           </button>
           <button
-            onClick={() => saveVersion(editor)}
+            onClick={handleSaveVersionClick}
             className="toolbar-item spaced badge"
             aria-label="Save version"
-            title="Save version"
+            title="Save version with custom name"
           >
             <span className="badge-text">SV</span>
           </button>
@@ -403,6 +424,53 @@ export default function PersistentToolbarPlugin({ showExportActions = true }: { 
       >
         <i className="format justify-align" />
       </button>
+
+      {/* Version Name Dialog */}
+      {showVersionDialog && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+          <div className="bg-white dark:bg-gray-800 p-6 rounded-lg shadow-lg max-w-md w-full mx-4">
+            <h3 className="text-lg font-semibold mb-4 text-gray-900 dark:text-white">
+              Save Version
+            </h3>
+            <p className="text-sm text-gray-600 dark:text-gray-300 mb-4">
+              Enter a custom name for this version (optional):
+            </p>
+            <input
+              type="text"
+              value={versionName}
+              onChange={(e) => setVersionName(e.target.value)}
+              placeholder="e.g., Final Draft, Review Copy, etc."
+              className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-gray-700 dark:text-white"
+              autoFocus
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  handleSaveVersion();
+                } else if (e.key === 'Escape') {
+                  setShowVersionDialog(false);
+                  setVersionName('');
+                }
+              }}
+            />
+            <div className="flex gap-3 mt-4">
+              <button
+                onClick={handleSaveVersion}
+                className="flex-1 bg-blue-500 hover:bg-blue-600 text-white px-4 py-2 rounded-md transition-colors"
+              >
+                Save Version
+              </button>
+              <button
+                onClick={() => {
+                  setShowVersionDialog(false);
+                  setVersionName('');
+                }}
+                className="flex-1 bg-gray-300 hover:bg-gray-400 dark:bg-gray-600 dark:hover:bg-gray-500 text-gray-800 dark:text-white px-4 py-2 rounded-md transition-colors"
+              >
+                Cancel
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
